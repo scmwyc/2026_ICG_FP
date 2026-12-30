@@ -11,7 +11,7 @@ struct Material {
     float outline = 2.6f, outlineMax = 0.012f;
     vec3 tint = vec3(1), emissive = vec3(0), sway = vec3(0);
     float soot = 0, shine = 0, eyeGlow = 0, wave = 0;
-    bool flat = false, shadow = true;
+    bool flat = false, shadow = true, heldAtSide = false;
     ShaderKind kind = SOLID;
     float morphP = 0, seed = 0; vec3 morphCenter = vec3(0);
 };
@@ -27,10 +27,10 @@ struct Frame {
     vec3 ambSky = vec3(0.56, 0.60, 0.70), ambGround = vec3(0.42, 0.38, 0.42);
     vec3 pointPos = vec3(0), pointColor = vec3(0); float pointRadius = 1;
     vec3 fogColor = vec3(0.86, 0.87, 0.84); float fogNear = 60, fogFar = 260;
-    bool sky = true; float rage = 0;
+    bool sky = true; float rage = 0, dark = 0;
     vec3 shadowCenter = vec3(0); float shadowR = 4;
     std::vector<Draw> draws; std::vector<Flame> flames;
-    std::vector<Point> puffs, sparks, winds, leaves;
+    std::vector<Point> puffs, sparks, winds, leaves, drops;       // drops: like sparks, but opaque (sweat, tea)
     float tau = -1, blastR = 1.45f; vec3 impact = vec3(0, 1.35f, 0);            // breaking wall
     float zoomBlur = 0, flash = 0, fade = 0, sepia = 0, vignette = 0.35f, impactFrame = 0, bars = 0.075f, redden = 0;
     std::vector<Overlay> overlays;
@@ -122,7 +122,7 @@ public:
         if (f.sky) {
             glDepthMask(GL_FALSE); glDisable(GL_DEPTH_TEST);
             begin(skyP, f, vp); full(skyP);
-            skyP->set_uniform_value("invVP", glm::inverse(vp)); skyP->set_uniform_value("sunDir", f.lightDir); skyP->set_uniform_value("rage", f.rage);
+            skyP->set_uniform_value("invVP", glm::inverse(vp)); skyP->set_uniform_value("sunDir", f.lightDir); skyP->set_uniform_value("rage", f.rage); skyP->set_uniform_value("dark", f.dark);
             glBindVertexArray(emptyVAO); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             glDepthMask(GL_TRUE); glEnable(GL_DEPTH_TEST);
         }
@@ -139,6 +139,7 @@ public:
         }
         glEnable(GL_BLEND); glDepthMask(GL_FALSE); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         if (!f.winds.empty()) { begin(wind, f, vp); points(f.winds); }
+        if (!f.drops.empty()) { begin(streak, f, vp); points(f.drops); }
         for (auto& x : f.flames) {
             begin(flame, f, vp); Draw d{x.mesh, x.M, Material()}; vertexUniforms(flame, d);
             flame->set_uniform_value("flameLen", x.len); flame->set_uniform_value("flameWidth", x.width);
@@ -230,7 +231,7 @@ private:
     }
     void vertexUniforms(shader_program_t* p, const Draw& d) {
         p->set_uniform_value("model", d.M); p->set_uniform_value("normalMat", glm::transpose(glm::inverse(mat3(d.M))));
-        p->set_uniform_value("sway", d.mat.sway); p->set_uniform_value("waveAmp", d.mat.wave);
+        p->set_uniform_value("sway", d.mat.sway); p->set_uniform_value("waveAmp", d.mat.wave); p->set_uniform_value("heldAtSide", (int)d.mat.heldAtSide);
     }
     void drawMesh(const Mesh& m) { glBindVertexArray(m.vao); glDrawArrays(GL_TRIANGLES, 0, m.count); }
     void points(const std::vector<Point>& v) {

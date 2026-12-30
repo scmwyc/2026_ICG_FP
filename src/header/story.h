@@ -18,6 +18,7 @@ private:
     void shotRoofWide(float t, Frame& f);
     void shotPaper(float t, Frame& f);
     void shotFace(float t, Frame& f);
+    void shotDial(float t, Frame& f);
     void shotPhone(float t, Frame& f);
     void shotProfessor(float t, Frame& f);
     void shotRage(float t, Frame& f);
@@ -39,7 +40,9 @@ private:
     void wind(Frame& f, float t, vec3 center, vec3 size, int lines, int leaves, float strength);
     void holdPhone(Frame& f, const Character& c, const Pose& p);
     void holdPaper(Frame& f, const Character& c, const Pose& p, float wave);
-    void crowd(Frame& f, float t, float t0, bool calm);
+    void phoneToEar(const Character& c, Pose& p, float ear);
+    Pose profPose(float t) const;
+    void crowd(Frame& f, float t);
     void auraFlames(Frame& f, const Character& c, const Pose& p, float amount);
     void eyeFlames(Frame& f, const Character& c, const mat4& head, float amount);
     void flyingMissile(Frame& f, float t, float z, float engine);

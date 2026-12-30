@@ -3,6 +3,7 @@
 in vec2 uv;
 uniform mat4 invVP;
 uniform vec3 sunDir;
+uniform float dark;         // 1: the light goes out
 uniform float rage;         // 0: windy afternoon, 1: the sky turns blood red
 out vec4 FragColor;
 
@@ -24,5 +25,6 @@ void main() {
     vec3 cl = mix(vec3(1.0, 0.98, 0.94), vec3(0.30, 0.09, 0.15), rage), cs = mix(vec3(0.80, 0.86, 0.93), vec3(0.18, 0.05, 0.11), rage);
     c = mix(c, cs, m * smoothstep(0.50, 0.53, n));
     c = mix(c, cl, m * smoothstep(0.56, 0.59, n));
+    c = mix(c, vec3(0.13, 0.08, 0.18) * (0.6 + 0.8 * dot(c, vec3(0.333))), dark);
     FragColor = vec4(c, 1.0);
 }

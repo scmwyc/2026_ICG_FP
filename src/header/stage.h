@@ -7,7 +7,7 @@ public:
     Mesh roof, facade, city, roofFloor, signQuad;
     Mesh corridor, doors, lamps, plate, poster, wall;
     Mesh room, desk, chair, shelf, monitor, books, windowGlass, plateBox;
-    Mesh paper, phone, mug;
+    Mesh room404, doorLeaf, paper, paperBack, phone, mug, thumb;
 
     void init() { buildRoof(); buildCity(); buildCorridor(); buildWall(); buildOffice(); buildProps(); }
 
@@ -21,14 +21,19 @@ public:
         Material s; s.outline = 0; s.tex = r.tex("sign_building"); s.texMode = 1;
         f.add(signQuad, T(vec3(-13.0f, -11.6f, 9.62f)) * S(vec3(2.4f, 9.6f, 1)), s);
     }
-    void drawCorridor(Frame& f, Renderer& r) const {
+    // open: how far the door of E405 (the neighbour of E404) is open, 0..1
+    void drawCorridor(Frame& f, Renderer& r, float open = 0) const {
         Material m; m.outline = 0; f.add(corridor, mat4(1), m);
         Material d; d.outline = 2; f.add(doors, mat4(1), d);
+        f.add(doorLeaf, T(vec3(1.45f, 0, doorZ(0) + 0.5f)) * R(-90, Y) * R(100 * open, Y), d);
         Material l; l.outline = 0; l.emissive = vec3(0.75f); l.shadow = false; f.add(lamps, mat4(1), l);
         for (int i = 0; i < 10; i++) {
             float z = doorZ(i); int side = i % 2 ? -1 : 1;
-            Material s; s.outline = 0; s.texMode = 1; s.tex = r.tex("sign_" + std::to_string(i == 0 ? 403 : 404 + i));
-            f.add(plate, T(vec3(side * 1.488f, 2.28f, z)) * R(side * -90.f, Y) * S(vec3(0.62f, 0.31f, 1)), s);
+            // the signs stick out of the wall above the doors, readable from both ends of the corridor
+            Material s; s.outline = 0; s.texMode = 1; s.tex = r.tex("sign_" + std::to_string(i == 9 ? 403 : 405 + i));
+            mat4 M = T(vec3(side * 1.17f, 2.42f, z));
+            f.add(plateBox, M * T(vec3(0, 0, 0.007f)) * S(vec3(0.62f)), Material());
+            for (int k = 0; k < 2; k++) f.add(plate, M * R(180.f * k, Y) * T(vec3(0, 0, 0.012f)) * S(vec3(0.62f, 0.31f, 1)), s);
             s.tex = r.tex("poster" + std::to_string(i % 3));
             f.add(plate, T(vec3(-side * 1.488f, 1.75f, z + 0.4f)) * R(side * 90.f, Y) * S(vec3(0.62f, 0.85f, 1)), s);
         }
@@ -37,13 +42,19 @@ public:
         Material w; w.kind = SHATTER; w.outline = 0; w.soot = f.tau > 1 ? 0.45f : 0; f.add(wall, mat4(1), w);
         if (f.tau <= 0) {
             Material s; s.outline = 0; s.texMode = 1; s.tex = r.tex("sign_404");
-            f.add(plate, T(vec3(0, 1.72f, 0.012f)) * S(vec3(0.74f, 0.37f, 1)), s);
+            f.add(plate, T(vec3(0, 2.52f, 0.012f)) * S(vec3(0.62f, 0.31f, 1)), s);         // above the door, like all the others
+            s.tex = r.tex("away"); f.add(plate, T(vec3(0, 1.62f, 0.012f)) * R(-3, Z) * S(vec3(0.46f, 0.23f, 1)), s);
         }
     }
-    void drawOffice(Frame& f, Renderer& r, bool ruined, float soot = 0) const {
-        Material m; m.outline = 0; m.soot = soot; m.shadow = false; f.add(room, mat4(1), m);
+    // E405: warm, wooden furniture, the professor of the phone call. E404: blue walls, carpet, white furniture, a colleague who is away
+    void drawOffice(Frame& f, Renderer& r, bool e405, bool ruined, float soot = 0) const {
+        Material m; m.outline = 0; m.soot = soot; m.shadow = false; f.add(e405 ? room : room404, mat4(1), m);
         Material g; g.outline = 0; g.emissive = vec3(0.35f); g.shadow = false; f.add(windowGlass, mat4(1), g);
-        Material o; o.outline = 2.2f; o.soot = soot;
+        Material o; o.outline = 2.2f; o.soot = soot; if (!e405) o.tint = vec3(1.25f, 1.62f, 2.15f);
+        if (e405) {                             // name plate on the desk
+            mat4 M = T(vec3(0.40f, 0.845f, -4.24f)) * R(-10, Y) * R(-14, X) * S(vec3(0.31f));
+            Material s; s.outline = 0; s.texMode = 1; s.tex = r.tex("sign_405"); f.add(plate, M * S(vec3(1, 0.5f, 1)), s); f.add(plateBox, M);
+        }
         if (!ruined) {
             f.add(desk, T(vec3(0, 0, -4.3f)), o); f.add(shelf, T(vec3(-3.65f, 0, -3.5f)), o); f.add(shelf, T(vec3(-3.65f, 0, -5.6f)), o);
             f.add(chair, T(vec3(0, 0, -5.15f)), o); f.add(monitor, T(vec3(0.80f, 0.76f, -4.45f)) * R(140, Y), o);
@@ -135,8 +146,9 @@ private:
         city = b.build();
     }
 
-    void doorAt(MeshBuilder& b, const mat4& M) {        // door in the xy plane, front = +z
+    void doorAt(MeshBuilder& b, const mat4& M, bool leaf = true) {      // door in the xy plane, front = +z
         b.at(M).color(0.45f, 0.29f, 0.20f).box(vec3(0, 1.08f, 0), vec3(1.16f, 2.16f, 0.06f));
+        if (!leaf) { b.color(0.98f, 0.86f, 0.62f).box(vec3(0, 1.04f, 0.004f), vec3(1.0f, 2.04f, 0.06f)); return; }     // light of the room behind
         b.color(0.66f, 0.43f, 0.28f).box(vec3(0, 1.04f, 0.02f), vec3(1.0f, 2.04f, 0.06f));
         b.color(0.74f, 0.86f, 0.88f).box(vec3(0, 1.55f, 0.03f), vec3(0.34f, 0.6f, 0.06f));
         b.color(0.90f, 0.82f, 0.52f).ellipsoid(vec3(0.40f, 1.0f, 0.09f), vec3(0.045f), 10, 6);
@@ -156,11 +168,15 @@ private:
             b.color(0.88f, 0.88f, 0.86f).quad(vec3(-W, H, k), X * 2.f * W, Z);
         }
         corridor = b.build();
-        MeshBuilder d; for (int i = 0; i < 10; i++) { int s = i % 2 ? -1 : 1; doorAt(d, T(vec3(s * 1.47f, 0, doorZ(i))) * R(s * -90.f, Y)); }
+        MeshBuilder d; for (int i = 0; i < 10; i++) { int s = i % 2 ? -1 : 1; doorAt(d, T(vec3(s * 1.47f, 0, doorZ(i))) * R(s * -90.f, Y), i > 0); }
         for (int i = 0; i < 6; i++) {   // fire hydrant boxes
             float z = 7.0f + 8.4f * i; d.at(mat4(1)).color(0.84f, 0.18f, 0.16f).box(vec3(1.42f, 1.0f, z), vec3(0.16f, 0.9f, 0.6f)); d.color(0.95f, 0.95f, 0.93f).box(vec3(1.36f, 1.1f, z), vec3(0.08f, 0.3f, 0.4f));
         }
         doors = d.build();
+        MeshBuilder q;                          // the only door that moves: origin at the hinge, closed = towards -x
+        q.color(0.66f, 0.43f, 0.28f).box(vec3(-0.5f, 1.04f, 0.02f), vec3(1.0f, 2.04f, 0.05f)); q.color(0.74f, 0.86f, 0.88f).box(vec3(-0.5f, 1.55f, 0.02f), vec3(0.34f, 0.6f, 0.07f));
+        for (int s = -1; s <= 1; s += 2) q.color(0.90f, 0.82f, 0.52f).ellipsoid(vec3(-0.90f, 1.0f, 0.02f + 0.06f * s), vec3(0.045f), 10, 6);
+        doorLeaf = q.build();
         MeshBuilder l; l.color(1, 1, 0.95f); for (int i = 0; i < 24; i++) l.box(vec3(0, H - 0.04f, 1.6f + 3 * i), vec3(0.24f, 0.08f, 1.5f));
         lamps = l.build();
     }
@@ -184,15 +200,19 @@ private:
         wall = b.build();
     }
 
-    void buildOffice() {
+    Mesh buildRoom(vec3 w, vec3 floorC) {        // w: colour of the walls
         const float H = 3.1f, D = -7.5f; MeshBuilder b;
-        for (int i = 0; i < 16; i++) for (int j = 0; j < 4; j++) b.color(vec3(0.70f, 0.52f, 0.36f) * (0.88f + 0.18f * rnd(i * 9 + j))).quad(vec3(-4 + i * 0.5f, 0, -0.1f + j * D / 4), X * 0.5f, Z * D * 0.25f);
-        const vec3 w(0.88f, 0.85f, 0.76f);
+        for (int i = 0; i < 16; i++) for (int j = 0; j < 4; j++) b.color(floorC * (0.88f + 0.18f * rnd(i * 9 + j))).quad(vec3(-4 + i * 0.5f, 0, -0.1f + j * D / 4), X * 0.5f, Z * D * 0.25f);
         b.color(w).quad(vec3(-4, 0, 0), Z * D, Y * H, 8, 4); b.quad(vec3(4, 0, D), Z * -D, Y * H, 8, 4);
         b.quad(vec3(-4, 0, D), X * 8.f, Y * 0.95f); b.quad(vec3(-4, 2.5f, D), X * 8.f, Y * (H - 2.5f)); b.quad(vec3(-4, 0.95f, D), X * 1.6f, Y * 1.55f); b.quad(vec3(2.4f, 0.95f, D), X * 1.6f, Y * 1.55f);
         b.color(0.94f, 0.94f, 0.92f).quad(vec3(-4, H, D), X * 8.f, Z * -D);
         b.color(0.5f, 0.36f, 0.26f); for (int i = 0; i < 4; i++) b.box(vec3(-2.4f + 1.6f * i, 1.72f, D + 0.04f), vec3(0.09f, 1.6f, 0.12f)); b.box(vec3(0, 0.95f, D + 0.06f), vec3(5.0f, 0.09f, 0.2f)); b.box(vec3(0, 2.5f, D + 0.04f), vec3(5.0f, 0.09f, 0.12f));
-        room = b.build();
+        return b.build();
+    }
+
+    void buildOffice() {
+        room = buildRoom(vec3(0.88f, 0.85f, 0.76f), vec3(0.70f, 0.52f, 0.36f)); room404 = buildRoom(vec3(0.60f, 0.75f, 0.88f), vec3(0.44f, 0.48f, 0.58f));
+        const float D = -7.5f;
         MeshBuilder g; g.color(0.60f, 0.80f, 0.90f).quad(vec3(-2.4f, 0.95f, D - 0.02f), X * 4.8f, Y * 1.55f);
         for (int i = 0; i < 9; i++) g.color(0.40f, 0.62f, 0.40f).ellipsoid(vec3(-2.3f + i * 0.58f, 1.0f + 0.12f * rnd(i, 3), D - 0.01f), vec3(0.42f, 0.36f + 0.2f * rnd(i, 4), 0.004f), 12, 8);
         windowGlass = g.build();
@@ -213,6 +233,8 @@ private:
 
     void buildProps() {
         MeshBuilder p; p.quad(vec3(-0.15f, 0, 0), X * 0.30f, Y * 0.424f, 18, 26); paper = p.build();
+        MeshBuilder q; q.quad(vec3(-0.15f, 0, -0.003f), X * 0.30f, Y * 0.424f, 18, 26); paperBack = q.build();
+        MeshBuilder t; t.color(0.969f, 0.804f, 0.675f).capsule(vec3(0), vec3(0, 0.085f, 0), 0.026f, 0.022f, 12, 2); thumb = t.build();
         MeshBuilder h; h.color(0.13f, 0.14f, 0.18f).rbox(vec3(0), vec3(0.075f, 0.15f, 0.018f), 0.009f, 2); h.color(0.50f, 0.78f, 0.95f).box(vec3(0, 0, 0.0085f), vec3(0.064f, 0.13f, 0.004f)); phone = h.build();
         MeshBuilder m; m.color(0.94f, 0.94f, 0.92f).lathe({{0, 0}, {0.045f, 0}, {0.050f, 0.01f}, {0.050f, 0.105f}, {0.043f, 0.105f}, {0.043f, 0.09f}}, 18, true); m.color(0.35f, 0.22f, 0.14f).lathe({{0.0439f, 0.090f}, {0, 0.091f}}, 18, true);
         m.color(0.86f, 0.24f, 0.22f).lathe({{0.0505f, 0.03f}, {0.0505f, 0.05f}}, 18, true); for (int i = 0; i < 6; i++) { float a = -PI / 2 + PI * i / 6, c = -PI / 2 + PI * (i + 1) / 6; m.color(0.94f, 0.94f, 0.92f).capsule(vec3(0.05f + 0.03f * cos(a), 0.053f + 0.03f * sin(a), 0), vec3(0.05f + 0.03f * cos(c), 0.053f + 0.03f * sin(c), 0), 0.008f, 0.008f, 6, 1); }
