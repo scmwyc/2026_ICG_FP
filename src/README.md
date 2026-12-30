@@ -1,6 +1,6 @@
 # ICG 2026 HW4 - Animation with geometry shaders
 
-A 30 second silent comedy (no subtitles). A student with 59.4 points despairs, takes a deep breath and calls the
+A 30 second comedy with two spoken lines (no subtitles). A student with 59.4 points despairs, takes a deep breath and calls the
 professor in E405. He is refused, everything goes dark, he catches fire, turns into a missile and blows up an office of his own building ... but it is E404,
 next door (that colleague is on a business trip). The professor comes out of E405 to see what happened: next target.
 
@@ -21,6 +21,11 @@ that file: run the same command again.
 | `build/ICG_2026_HW4.exe` | plays the film in a window (macOS / Linux: the same commands without `.exe`) |
 | `build/ICG_2026_HW4.exe --record film.mp4` | renders all 1800 frames to a 1920x1080, 60 fps video (macOS / Linux: `ffmpeg` must be installed) |
 | `build/ICG_2026_HW4.exe --shots 1.5,20,26 folder` | saves single frames as .bmp (the folder must exist) |
+
+Sound: `python3 tools/make_audio.py sound.wav [glitch|valkyrie|drums|hardcore]` (numpy + scipy) synthesises the music and all effects; the
+last word chooses the music of the second half. The two spoken lines are `asset/voice/student.wav` and `professor.wav`
+(48 kHz, mono) and can be replaced by own recordings. The shot times are read from `story.cpp`. Add the sound to the film with
+`ffmpeg -i film.mp4 -i sound.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k film_sound.mp4`.
 
 Keys: `SPACE` pause, `LEFT` / `RIGHT` seek 1 s, `,` / `.` previous / next frame, `R` restart, `ESC` quit.
 

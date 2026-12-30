@@ -197,15 +197,20 @@ void Story::shotDial(float t, Frame& f) {
     wind(f, t, f.eye + vec3(0, -0.1f, 1.8f), vec3(1.6f, 0.8f, 0.6f), 6, 12, 0.9f);
 }
 
+// the two spoken lines (asset/voice/*.wav): start after the beginning of the shot, and [open, close] of the mouth for every syllable
+static const float SAY_STUDENT = 0.46f, SAY_PROFESSOR = 0.14f;
+static bool speaks(float u, std::initializer_list<vec2> syllables) { for (auto& s : syllables) if (u >= s.x && u < s.y) return true; return false; }
+
 // 5. it rings ... he begs, bowing to someone who cannot see it
 void Story::shotPhone(float t, Frame& f) {
     setRoof(f, 0); float u = t - T_PHONE;
-    float bow = pow(std::max(sin((u - 0.95f) * 9.4f), 0.f), 0.7f) * ease(0.90f, 1.0f, u) * (1 - ease(1.95f, 2.1f, u));
+    float bow = pow(std::max(sin((u - 1.07f) * 9.4f), 0.f), 0.7f) * ease(1.02f, 1.12f, u) * (1 - ease(2.06f, 2.19f, u));
     bool talk = u > 0.48f;
     Pose p; p.pos = vec3(0, 0, 6); p.yaw = 38; p.lean = 3 + 32 * bow; p.headPitch = 3 + 8 * bow; p.headRoll = -5; p.crouch = 0.03f * bow; p.wind = vec3(0.16f, 0.04f, 0.0f);
     p.handL = vec3(0.24f, 0.14f + (talk ? 0.02f * sin(t * 9) : 0), 0.34f); phoneToEar(*student, p, 0.335f);
     p.footL = vec3(0.13f, 0, 0.05f); p.footR = vec3(-0.13f, 0, -0.05f);
-    Look l; l.face = !talk || (int)(t * 9) % 3 == 0 ? "face_worried" : (int)(t * 9) % 2 ? "face_talk0" : "face_talk1";
+    Look l; float v = u - SAY_STUDENT;
+    l.face = speaks(v, {{0.f, 0.20f}, {0.82f, 0.96f}, {1.22f, 1.39f}}) ? "face_talk1" : speaks(v, {{0.27f, 0.52f}, {1.04f, 1.19f}, {1.42f, 1.66f}}) ? "face_talk0" : "face_worried";
     student->draw(f, *R_, p, l); holdPhone(f, *student, p); holdPaper(f, *student, p, 0.035f);
     f.eye = p.pos + vec3(-0.50f + 0.15f * u, 1.08f, 2.25f - 0.10f * u) + shake(t * 0.2f, 0.01f); f.target = p.pos + vec3(0.06f, 0.92f, 0); f.fov = 40;
     if (!talk) for (int i = 0; i < 6; i++) {            // the phone rings
@@ -229,7 +234,7 @@ void Story::shotProfessor(float t, Frame& f) {
     Pose p; p.pos = vec3(0, 0.02f, -5.0f); p.crouch = 0.06f; p.footL = vec3(0.12f, 0, 0.3f); p.footR = vec3(-0.12f, 0, 0.3f);
     p.headYaw = no * 26 * sin((u - 0.65f) * 15) + 4; p.headPitch = 3 - 12 * sip + 8 * hang; p.headRoll = -4 * (1 - hang);
     phoneToEar(*prof, p, 0.345f); p.handR = glm::mix(p.handR, vec3(-0.26f, 0.30f, 0.33f), hang); p.handL = glm::mix(vec3(0.24f, 0.29f, 0.32f), vec3(0.055f, 0.50f, 0.33f), sip);
-    Look l; l.face = sip > 0.3f ? "prof_sip" : no > 0.2f ? "prof_sip" : u < 0.35f ? "prof_calm" : hang > 0.4f ? "prof_sip" : (int)(t * 8) % 2 ? "prof_talk" : "prof_calm";
+    Look l; l.face = sip > 0.3f ? "prof_sip" : speaks(t - T_PROF - SAY_PROFESSOR, {{0.02f, 0.25f}, {0.31f, 0.50f}, {0.60f, 0.72f}, {0.77f, 0.94f}}) ? "prof_talk" : no > 0.2f || hang > 0.4f ? "prof_sip" : "prof_calm";
     prof->draw(f, *R_, p, l);
     if (hang < 0.95f) holdPhone(f, *prof, p); else f.add(stage.phone, T(vec3(-0.30f, 0.775f, -4.52f)) * R(90, X) * S(vec3(1.45f)));
     vec3 cup = vec3(prof->torso(p) * vec4(p.handL + vec3(-0.05f, 0.0f, 0.03f), 1));
