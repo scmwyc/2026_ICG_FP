@@ -12,6 +12,7 @@ uniform mat4 model;
 uniform mat3 normalMat;
 uniform vec3 sway;          // wind on hair: the tips (aUV.x = 1) move, the roots (0) do not
 uniform float waveAmp;      // wind on the exam paper
+uniform bool heldAtSide;    // the hand holds the left edge (aUV.x = 0) instead of the bottom
 
 out VS_OUT {
     vec3 pos;
@@ -23,7 +24,11 @@ out VS_OUT {
 
 void main() {
     vec3 p = aPos;
-    if (waveAmp > 0.0) {
+    if (waveAmp > 0.0 && heldAtSide) {
+        float w = pow(aUV.x, 1.4);          // the free side flutters and hangs down a little
+        p.z += waveAmp * w * (sin(aUV.x * 6.0 - time * 17.0 + aUV.y * 2.0) + 0.4 * sin(aUV.y * 8.0 + time * 23.0));
+        p.y -= 0.045 * aUV.x * aUV.x;
+    } else if (waveAmp > 0.0) {
         float w = pow(aUV.y, 1.5);          // the bottom is held by the hands
         p.z += waveAmp * w * (sin(aUV.y * 7.0 - time * 17.0 + aUV.x * 2.0) + 0.5 * sin(aUV.x * 9.0 + time * 23.0));
     }

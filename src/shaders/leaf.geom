@@ -7,7 +7,8 @@ in VS_PT { vec3 pos; float size; vec3 dir; float param; vec4 color; } gs_in[];
 out GS_OUT { vec3 pos; vec3 normal; vec3 color; vec2 uv; float outline; float glow; } gs_out;
 
 void main() {
-    float s = gs_in[0].size, aspect = gs_in[0].color.a;
+    float s = min(gs_in[0].size, 0.06 * distance(viewPos, gs_in[0].pos)), aspect = gs_in[0].color.a;
+    // (the size limit: a sheet that flies past the lens may not cover the picture)
     vec3 e = gs_in[0].dir;          // euler angles of the tumbling sheet
     mat3 R = rotAxis(vec3(0, 1, 0), e.y) * rotAxis(vec3(1, 0, 0), e.x) * rotAxis(vec3(0, 0, 1), e.z);
     float bend = 0.75 * sin(gs_in[0].param);

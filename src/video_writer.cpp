@@ -37,9 +37,22 @@ bool VideoWriter::frame(const uint8_t* bgra) {
     TRY(((IMFSinkWriter*)writer)->WriteSample(stream, s)); s->Release(); b->Release(); return true;
 }
 bool VideoWriter::close() { TRY(((IMFSinkWriter*)writer)->Finalize()); ((IMFSinkWriter*)writer)->Release(); MFShutdown(); return true; }
-#else
+#else       // macOS / Linux: send the raw frames to the ffmpeg program
+#include <cstdio>
 #include <iostream>
-bool VideoWriter::open(const std::string&, int, int, int, int) { std::cerr << "--record is only available on Windows" << std::endl; return false; }
-bool VideoWriter::frame(const uint8_t*) { return false; }
-bool VideoWriter::close() { return false; }
+bool VideoWriter::open(const std::string& path, int w_, int h_, int fps_, int) {
+    w = w_; h = h_; fps = fps_;
+    std::string q = "'"; for (char c : path) { if (c == '\'') q += "'\\''"; else q += c; } q += "'";
+    std::string cmd = "ffmpeg -loglevel error -y -f rawvideo -pix_fmt bgra -s " + std::to_string(w) + "x" + std::to_string(h) + " -r " + std::to_string(fps) +
+                      " -i - -vf vflip -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart " + q;
+    writer = popen(cmd.c_str(), "w");
+    if (!writer) std::cerr << "video: cannot start ffmpeg" << std::endl;
+    return writer != nullptr;
+}
+bool VideoWriter::frame(const uint8_t* bgra) {
+    size_t size = (size_t)w * h * 4;
+    if (fwrite(bgra, 1, size, (FILE*)writer) == size) return true;
+    std::cerr << "video: ffmpeg stopped (is it installed?)" << std::endl; return false;
+}
+bool VideoWriter::close() { int e = pclose((FILE*)writer); writer = nullptr; if (e) std::cerr << "video: ffmpeg failed" << std::endl; return e == 0; }
 #endif

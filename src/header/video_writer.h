@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 #include <cstdint>
-// Writes an H.264 .mp4 with Windows Media Foundation (part of Windows, no extra program needed)
+// Writes an H.264 .mp4. Windows: Media Foundation (part of Windows, no extra program needed), macOS / Linux: ffmpeg (must be installed)
 class VideoWriter {
 public:
     bool open(const std::string& path, int w, int h, int fps, int bitrate);

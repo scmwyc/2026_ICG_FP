@@ -9,7 +9,7 @@ struct Pose {
     vec3 footL = vec3(0.11f, 0, 0), footR = vec3(-0.11f, 0, 0);                       // relative to pos
     vec3 wind = vec3(0);
 };
-struct Look { std::string face; float soot = 0, eyeGlow = 0; bool head = true, body = true; float morphP = 0; float outline = 2.6f; };
+struct Look { std::string face; float soot = 0, eyeGlow = 0; bool head = true, body = true; float morphP = 0; float outline = 2.6f; bool torso = true; vec3 tint = vec3(1), faceTint = vec3(1); };
 
 class Character {
 public:
@@ -25,10 +25,10 @@ public:
     mat4 headM(const Pose& p) const { return torso(p) * T(vec3(0, 0.44f, 0)) * R(p.headYaw, Y) * R(p.headPitch, X) * R(p.headRoll, Z) * T(vec3(0, 0.25f, 0.015f)); }
 
     void drawHead(Frame& f, Renderer& r, const mat4& H, const Look& k, vec3 wind) const {
-        Material m; m.soot = k.soot; m.outline = k.outline;
+        Material m; m.soot = k.soot; m.outline = k.outline; m.tint = k.tint;
         f.add(headMesh, H, m);
         m.sway = wind; f.add(hairMesh, H, m); m.sway = vec3(0);
-        Material d; d.tex = r.tex(k.face); d.texMode = 2; d.outline = 0; d.shadow = false; d.eyeGlow = k.eyeGlow;
+        Material d; d.tex = r.tex(k.face); d.texMode = 2; d.outline = 0; d.shadow = false; d.eyeGlow = k.eyeGlow; d.tint = k.faceTint;
         f.add(faceMesh, H, d);
     }
 
@@ -36,9 +36,9 @@ public:
         mat4 B = torso(p);
         if (k.head) drawHead(f, r, headM(p), k, p.wind);
         if (!k.body) return;
-        Material m; m.soot = k.soot; m.outline = k.outline;
+        Material m; m.soot = k.soot; m.outline = k.outline; m.tint = k.tint;
         if (k.morphP > 0) { m.kind = MORPH; m.morphP = k.morphP; m.morphCenter = p.pos; }
-        for (auto& part : parts(p)) { m.seed += 101; f.add(*part.first, part.second, m); }
+        for (auto& part : parts(p)) { if (!k.torso && part.first == &torsoMesh) continue; m.seed += 101; f.add(*part.first, part.second, m); }
     }
 
     // body parts and their matrices, also used as emitters of the flames
@@ -60,6 +60,7 @@ public:
     }
     const Mesh& hair() const { return hairMesh; }
     const Mesh& eyeDisc() const { return eyes; }
+    const Mesh& arm() const { return foreArm; }         // elbow at the origin, hand at y = 0.235
 
 private:
     Mesh headMesh, hairMesh, faceMesh, torsoMesh, upperArm, foreArm, thigh, shin, foot, eyes;
@@ -161,6 +162,7 @@ private:
 class Missile {
 public:
     Mesh body, decal, nozzle;
+    static constexpr float PAPER_Y = -0.70f;        // centre of the exam paper
     Missile() {
         MeshBuilder b;
         auto paint = [](float y, float) {
@@ -186,24 +188,25 @@ public:
             }
         }
         body = b.build();
-        MeshBuilder d; const int n = 14;                // "59.4" painted on the front and on the back
-        for (int side = 0; side < 2; side++) for (int i = 0; i < n; i++) {
+        MeshBuilder d; const int n = 14;                // the exam paper, taped on the front
+        for (int i = 0; i < n; i++) {
             auto V = [&](int a, int j) {
-                float t = -0.95f + 1.9f * a / n + side * PI; vec3 q(sin(t), 0, cos(t));
-                return Vertex{q * 0.254f + Y * (-0.92f + 0.40f * j), q, vec3(0), vec3(1), vec2((float)a / n, j)};
+                float t = -0.82f + 1.64f * a / n; vec3 q(sin(t), 0, cos(t));
+                return Vertex{q * 0.257f + Y * (PAPER_Y - 0.28f + 0.56f * j), q, vec3(0), vec3(1), vec2((float)a / n, j)};
             };
             d.quadV(V(i, 0), V(i + 1, 0), V(i + 1, 1), V(i, 1));
         }
         decal = d.build();
         MeshBuilder z; z.at(T(vec3(0, -1.50f, 0))).ellipsoid(vec3(0), vec3(0.13f, 0.03f, 0.13f), 18, 6); nozzle = z.build();
     }
+    // paperYaw: turns the exam paper around the body, towards the camera of the shot
     // tilt: 0 = the face looks sideways (standing on the roof), 90 = the face looks ahead (flying)
-    void draw(Frame& f, Renderer& r, const Character& who, vec3 neck, vec3 dir, float roll, float tilt, const Look& k, float morphP, float engine, vec3 hairWind) const {
+    void draw(Frame& f, Renderer& r, const Character& who, vec3 neck, vec3 dir, float roll, float tilt, const Look& k, float morphP, float engine, vec3 hairWind, float paperYaw = 0) const {
         mat4 M = T(neck) * MeshBuilder::align(glm::normalize(dir)) * R(roll, Y);
         Material m; m.shine = 0.35f; m.soot = k.soot; m.outline = k.outline;
         if (morphP > 0) { m.kind = MORPH; m.morphP = morphP; m.morphCenter = vec3(neck.x, 0, neck.z); m.seed = 999; }
         f.add(body, M, m);
-        if (morphP <= 0) { Material d; d.tex = r.tex("decal_score"); d.texMode = 2; d.outline = 0; d.shadow = false; f.add(decal, M, d); }
+        if (morphP <= 0) { Material d; d.tex = r.tex("paper_taped"); d.texMode = 2; d.outline = 0; d.shadow = false; f.add(decal, M * R(paperYaw, Y), d); }
         if (k.head) who.drawHead(f, r, M * T(vec3(0, 0.25f, 0)) * R(-tilt, X), k, hairWind);
         if (engine > 0) {
             f.flames.push_back({&nozzle, M, 1.5f * engine, 0.12f * std::min(engine, 1.3f), 0.95f, -glm::normalize(dir)});
